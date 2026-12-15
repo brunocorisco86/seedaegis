@@ -28,6 +28,7 @@ class RecoveryView(Gtk.Box):
         state: VaultState,
         run_async: RunAsyncFn,
         on_toast: Callable[[str], None],
+        on_state_changed: Callable[[], None] | None = None,
     ) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         self.set_margin_top(14)
@@ -39,6 +40,7 @@ class RecoveryView(Gtk.Box):
         self._state = state
         self._run_async = run_async
         self._on_toast = on_toast
+        self._on_state_changed = on_state_changed
         self._loaded_bundle_files: dict[str, bytes] = {}
         self._pulse_id: int | None = None
 
@@ -158,13 +160,24 @@ class RecoveryView(Gtk.Box):
         self._refresh_bundle_bar()
         self._start_pulse()
 
-        def _work() -> tuple[crypto_engine.WalletInfo, WalletMetrics]:
+        def _work() -> tuple[
+            str, crypto_engine.WalletInfo, list[crypto_engine.WordEntry], WalletMetrics
+        ]:
             mnemonic = crypto_engine.mnemonic_from_indices(raw)
-            return crypto_engine.derive_bip84_with_metrics(mnemonic, passphrase=passphrase)
+            wallet, metrics = crypto_engine.derive_bip84_with_metrics(
+                mnemonic, passphrase=passphrase
+            )
+            words = crypto_engine.word_indices(mnemonic)
+            return mnemonic, wallet, words, metrics
 
-        def _done(res: tuple[crypto_engine.WalletInfo, WalletMetrics]) -> None:
+        def _done(
+            res: tuple[str, crypto_engine.WalletInfo, list[crypto_engine.WordEntry], WalletMetrics],
+        ) -> None:
             self._stop_pulse()
-            wallet, metrics = res
+            mnemonic, wallet, words, metrics = res
+            self._state.load_recovered_wallet(mnemonic, passphrase, wallet, words, metrics)
+            if self._on_state_changed is not None:
+                self._on_state_changed()
             addrs = "\n".join(
                 f"  #{a.index} {a.path} -> {a.address}\n     pubkey: {a.pubkey}"
                 for a in wallet.addresses
@@ -281,6 +294,9 @@ class RecoveryView(Gtk.Box):
             self._stop_pulse()
             lines, files_map = res
             self._loaded_bundle_files = files_map
+            self._state.set_audited_bundle(target if target.is_file() else None)
+            if self._on_state_changed is not None:
+                self._on_state_changed()
             self._set_output("\n".join(lines))
             self._refresh_bundle_bar()
             self._on_toast(t("audit.done_toast", name=target.name))
@@ -288,6 +304,9 @@ class RecoveryView(Gtk.Box):
         def _fail(exc: Exception) -> None:
             self._stop_pulse()
             self._loaded_bundle_files.clear()
+            self._state.set_audited_bundle(None)
+            if self._on_state_changed is not None:
+                self._on_state_changed()
             self._refresh_bundle_bar()
             self._set_output(t("recovery.audit_error", exc=exc))
 

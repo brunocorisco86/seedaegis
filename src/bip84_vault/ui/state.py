@@ -62,6 +62,7 @@ class VaultState:
     _multimodal_entropy: bytearray = field(default_factory=bytearray)
     multimodal_code: str = ""
     quantum_hot_acknowledged: bool = False
+    audited_bundle_path: Path | None = None
 
     # ------------------------------------------------------------------
     # Regras derivadas Poka-Yoke (CA-03, CA-04, CA-05)
@@ -171,8 +172,25 @@ class VaultState:
         self.backup_validated = False
         self.seed_hidden = False
         self.zprv_visible = False
+        self.audited_bundle_path = None
         # Entropia multimodal já foi consumida; limpa da RAM imediatamente.
         self.wipe_multimodal_entropy()
+
+    def load_recovered_wallet(
+        self,
+        mnemonic: str,
+        passphrase: str,
+        wallet: crypto_engine.WalletInfo,
+        words: list[crypto_engine.WordEntry],
+        metrics: WalletMetrics,
+    ) -> None:
+        """Carrega carteira recuperada na sessão, já validada para exportação/USB."""
+        self.load_generated_wallet(mnemonic, passphrase, wallet, words, metrics)
+        self.backup_validated = True
+
+    def set_audited_bundle(self, bundle_path: Path | None) -> None:
+        """Registra o arquivo/pacote auditado mais recente para uso na aba USB/Disco."""
+        self.audited_bundle_path = bundle_path
 
     def mark_backup_validated(self) -> None:
         if self.wallet is None:
@@ -209,6 +227,7 @@ class VaultState:
         self.has_passphrase = False
         self.seed_hidden = False
         self.zprv_visible = False
+        self.audited_bundle_path = None
 
     # ------------------------------------------------------------------
     # Formatação de texto (100% compatível com v0.2.0)

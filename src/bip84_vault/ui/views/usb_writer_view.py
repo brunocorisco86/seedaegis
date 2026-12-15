@@ -42,6 +42,7 @@ class UsbWriterView(Gtk.Box):
         self._devices: list[usb_writer.RemovableDevice] = []
         self._manual_mountpoint: Path | None = None
         self._selected_bundle_path: Path | None = None
+        self._last_synced_audited_bundle: Path | None = None
         self._pulse_id: int | None = None
 
         self._build_device_card()
@@ -244,6 +245,14 @@ class UsbWriterView(Gtk.Box):
     # ------------------------------------------------------------------
     def sync(self, state: VaultState, *, busy: bool = False) -> None:
         self._state = state
+        audited = state.audited_bundle_path
+        audited_changed = audited != self._last_synced_audited_bundle
+        if audited_changed:
+            self._last_synced_audited_bundle = audited
+            if audited is not None and audited.is_file():
+                self._selected_bundle_path = audited
+                self._picked_file_lbl.set_text(audited.name)
+
         if state.has_secrets and state.wallet is not None:
             self._wallet_status_lbl.set_text(
                 t(
@@ -253,7 +262,9 @@ class UsbWriterView(Gtk.Box):
                 )
             )
             self._mode_active_rb.set_sensitive(True)
-            if not self._mode_file_rb.get_active():
+            if audited_changed and audited is not None and audited.is_file():
+                self._mode_file_rb.set_active(True)
+            elif not self._mode_file_rb.get_active():
                 self._mode_active_rb.set_active(True)
         else:
             self._wallet_status_lbl.set_text(t("usb.source_no_wallet"))
@@ -413,6 +424,8 @@ class UsbWriterView(Gtk.Box):
             if gfile is None or not gfile.get_path():
                 return
             self._selected_bundle_path = Path(gfile.get_path())
+            self._last_synced_audited_bundle = self._selected_bundle_path
+            self._state.set_audited_bundle(self._selected_bundle_path)
             self._picked_file_lbl.set_text(self._selected_bundle_path.name)
 
         dlg.open(self._parent, None, _on_chosen)

@@ -2,6 +2,14 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.4.2] - 2026-12-14
+
+### Added
+- **Integração Recuperar & Auditar → Gravar em USB/Disco:**
+  - **Recuperação Inversa (`0001–2048`):** Ao reconstruir uma carteira pelos códigos numéricos na aba **Recuperar & Auditar**, a carteira (`mnemonic`, `passphrase`, `WalletInfo`, `WordEntry` e `WalletMetrics`) passa a ser carregada na sessão (`VaultState.load_recovered_wallet()`), ativando automaticamente a opção **`Usar carteira ativa`** na aba **USB / Disco** para gravação de pacotes Cold criptografados ou `.zip` em mídia removível.
+  - **Auditoria de Arquivos/Pacotes:** Ao auditar um pacote (`.tar.gz.gpg` ou `.zip`) ou artefato exportado (`.html`, `.json`) com sucesso, o caminho é registrado em `VaultState.audited_bundle_path` e pré-carregado automaticamente no seletor de pacote da aba **USB / Disco** para gravação redundante com `os.fsync()` e verificação SHA-256.
+  - **Runbook de Release `.AppImage`:** Adicionado [`docs/RELEASE_APPIMAGE_RUNBOOK.md`](docs/RELEASE_APPIMAGE_RUNBOOK.md) com o procedimento completo de build, validação offline, geração de SHA-256, tag e publicação de nova release `.AppImage`.
+
 ## [0.4.1] - 2026-12-08
 
 ### Added

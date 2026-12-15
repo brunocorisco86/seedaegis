@@ -195,3 +195,37 @@ def test_airgap_indicator_status_all_states_and_locales():
             assert tooltip and not tooltip.startswith("airgap.")
     finally:
         i18n.set_locale(original_locale, persist=False)
+
+
+def test_load_recovered_wallet_and_audited_bundle_sync(tmp_path):
+    state = VaultState(network=_offline_state())
+    bundle = tmp_path / "cold_bundle_test.zip"
+    bundle.write_bytes(b"zip-bytes")
+
+    # Auditar um pacote registra o caminho para pré-carregamento no módulo USB/Disco
+    state.set_audited_bundle(bundle)
+    assert state.audited_bundle_path == bundle
+
+    # Recuperar uma carteira pelos códigos 0001-2048 carrega segredos em RAM,
+    # marca backup_validated=True (habilita exportação e Use active wallet) e limpa audited_bundle_path.
+    wallet, metrics = crypto_engine.derive_bip84_with_metrics(TEST_MNEMONIC, passphrase="TREZOR")
+    words = crypto_engine.word_indices(TEST_MNEMONIC)
+    state.load_recovered_wallet(TEST_MNEMONIC, "TREZOR", wallet, words, metrics)
+
+    assert state.has_secrets is True
+    assert state.has_passphrase is True
+    assert state.wallet is wallet
+    assert len(state.words) == 12
+    assert state.backup_validated is True
+    assert state.can_export is True
+    assert state.audited_bundle_path is None
+    assert state.current_mnemonic() == TEST_MNEMONIC
+    assert state.current_passphrase() == "TREZOR"
+
+    state.set_audited_bundle(bundle)
+    assert state.audited_bundle_path == bundle
+
+    state.wipe_all()
+    assert state.has_secrets is False
+    assert state.wallet is None
+    assert state.audited_bundle_path is None

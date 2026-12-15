@@ -1,5 +1,5 @@
 Name:           seedaegis
-Version:        0.4.1
+Version:        0.4.2
 Release:        1%{?dist}
 Summary:        100% Offline Bitcoin BIP84 Cold Wallet & Air-Gap Switch
 
@@ -74,6 +74,9 @@ done
 %{_datadir}/icons/hicolor/scalable/apps/*.svg
 
 %changelog
+* Mon Dec 14 2026 Bruno Conter <bconter@outlook.com> - 0.4.2-1
+- Release 0.4.2: Automatically load recovered wallets and audited bundles from Recover & Audit into USB/Disk writer
+
 * Tue Dec 08 2026 Bruno Conter <bconter@outlook.com> - 0.4.1-1
 - Release 0.4.1: Persistent glowing Air-Gap LED & status indicator in the HeaderBar visible across all tabs (5 languages)
 

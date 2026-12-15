@@ -146,6 +146,7 @@ class VaultWindow(Adw.ApplicationWindow):
             state=self.state,
             run_async=self._run_async,
             on_toast=self.show_toast,
+            on_state_changed=self._sync_ui,
         )
         self._stack.add_titled_with_icon(
             self._recovery_view,

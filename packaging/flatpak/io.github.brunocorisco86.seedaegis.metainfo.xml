@@ -71,6 +71,11 @@
   </screenshots>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.4.2" date="2026-12-14">
+      <description>
+        <p>Recover &amp; Audit now automatically loads reconstructed wallets into RAM (ready for "Use active wallet") and pre-selects audited bundles/artifacts in the USB / Disk writer tab.</p>
+      </description>
+    </release>
     <release version="0.4.1" date="2026-12-08">
       <description>
         <p>Persistent glowing Air-Gap LED and status indicator in the HeaderBar visible across all tabs (AIR-GAPPED green, ONLINE red, ONLINE · SIM amber) in all 5 languages.</p>

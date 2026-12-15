@@ -74,7 +74,7 @@ SeedAegis's **4th Tab — Quantum Audit** ([ELI5 Guide](docs/QUANTUM_AUDIT_ELI5.
 
 ### 4. Deterministic Recovery (`0001–2048`) &amp; Offline Artifact Auditor
 ![Recovery &amp; Audit](docs/screenshots/04_recovery_audit_tab.png)
-- **What it does:** Reconstructs a full BIP84 wallet from `0001–2048` steel-plate codes and inspects `.zip` / `.tar.gz.gpg` / `.html` / `.json` artifacts offline to verify SHA-256 integrity and confirm **zero private key leakage** in Watch-Only files.
+- **What it does:** Reconstructs a full BIP84 wallet from `0001–2048` steel-plate codes and inspects `.zip` / `.tar.gz.gpg` / `.html` / `.json` artifacts offline to verify SHA-256 integrity and confirm **zero private key leakage** in Watch-Only files. Reconstructed wallets and audited bundles are automatically loaded into the **USB / Disk** writer tab (just like `"Use active wallet"`), ready for redundant `os.fsync` + SHA-256 backup.
 - **Why it matters:** Ensures your steel backup is actually recoverable and lets you audit exported packages before moving them to an online machine.
 
 ### 5. Redundant Encrypted USB Backup (`os.fsync` + SHA-256)
