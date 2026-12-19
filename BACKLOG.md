@@ -627,3 +627,32 @@
 - Cobrir derivação `zpub` contra oráculo, os 4 estados de risco quântico, cálculo de saldo exposto, interlock de RAM na entrada da aba, exportação/importação plain vs GPG (mockado), anti-vazamento e garantir que `test_policy_no_network_or_weak_rng_imports` permaneça 100% verde.
 - **DoD:** Todos os testes verdes e zero regressão nos invariantes de segurança.
 - **Status:** ✅ done
+
+---
+
+## Sprint 20 — Backup Autossuficiente (AppImage no Disco Remoto / USB)
+
+> **Motivação:** Ao gravar o backup em um disco removível/remoto, garantir que o próprio programa **SeedAegis em formato AppImage** possa ser copiado junto com o backup, permitindo a recuperação completa 100% offline sem depender de acesso à internet para baixar a aplicação.
+
+### BL-2001 — Detecção e cópia verificada do AppImage no backup (`usb_writer.py`)
+- **P1** · 0,5d · `export-engineer` + `airgap-engineer`
+- Detectar automaticamente o executável em uso via variável de ambiente `APPIMAGE` (ou aceitar um caminho local `.AppImage` informado pelo usuário), sem nenhum acesso à rede (invariante Zero Rede).
+- Copiar o `SeedAegis-*.AppImage` para o destino do backup (ex.: subpasta `backup_YYYYMMDD_HHMMSS/` no disco removível/USB), aplicando `os.fsync()` e validação de hash **SHA-256**.
+- Incluir arquivo de checksum (`.sha256`) e nota curta de execução offline (`chmod +x` e `./SeedAegis-*.AppImage`).
+- Validar espaço livre disponível antes de iniciar a gravação.
+- **DoD:** Cópia e verificação SHA-256 funcionando sem rede e com checagem de espaço livre.
+- **Status:** ✅ done
+
+### BL-2002 — Opção na aba `Gravar em USB/Disco` (`usb_writer_view.py`) e i18n
+- **P1** · 0,5d · `ui-engineer`
+- Adicionar opção para **incluir o AppImage do SeedAegis no backup** (habilitada por padrão quando `APPIMAGE` estiver disponível), exibindo o tamanho em MB do arquivo.
+- Quando executado fora de um AppImage (ex.: pacote RPM/AUR/Flatpak ou ambiente dev), exibir orientação clara e permitir selecionar manualmente um arquivo `.AppImage` local.
+- Internacionalizar as novas strings nos 5 idiomas (`en`, `pt_BR`, `es`, `ru`, `zh_CN`) via skill `i18n-locales`.
+- **DoD:** Opção integrada na UI GTK4 com paridade 100% em `tests/test_i18n.py`.
+- **Status:** ✅ done
+
+### BL-2003 — Testes automatizados de inclusão do AppImage (`tests/test_usb_writer.py`)
+- **P1** · 0,5d · `qa-acceptance`
+- Cobrir detecção via `APPIMAGE` (mock), seleção manual, ausência de AppImage, validação de espaço insuficiente e conferência SHA-256 após cópia + `os.fsync()`.
+- **DoD:** Testes verdes e zero regressão nos invariantes de segurança.
+- **Status:** ✅ done

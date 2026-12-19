@@ -43,6 +43,7 @@ class UsbWriterView(Gtk.Box):
         self._manual_mountpoint: Path | None = None
         self._selected_bundle_path: Path | None = None
         self._last_synced_audited_bundle: Path | None = None
+        self._appimage_path: Path | None = usb_writer.detect_running_appimage()
         self._pulse_id: int | None = None
 
         self._build_device_card()
@@ -199,6 +200,26 @@ class UsbWriterView(Gtk.Box):
         self._picked_file_lbl.add_css_class("mono-sm")
         self._file_opts_box.append(self._picked_file_lbl)
 
+        # Opção para incluir o próprio AppImage no backup (recuperação 100% offline)
+        appimage_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        card.append(appimage_row)
+
+        self._include_appimage_cb = Gtk.CheckButton(label=t("usb.include_appimage_cb"))
+        self._include_appimage_cb.set_active(self._appimage_path is not None)
+        self._include_appimage_cb.connect("toggled", lambda _b: self._sync_appimage_controls())
+        appimage_row.append(self._include_appimage_cb)
+
+        self._pick_appimage_btn = Gtk.Button(label=t("usb.appimage_pick_btn"))
+        self._pick_appimage_btn.connect("clicked", lambda _b: self._on_pick_appimage())
+        appimage_row.append(self._pick_appimage_btn)
+
+        self._appimage_status_lbl = Gtk.Label(xalign=0.0)
+        self._appimage_status_lbl.set_wrap(True)
+        self._appimage_status_lbl.add_css_class("dim-label")
+        self._appimage_status_lbl.add_css_class("mono-sm")
+        card.append(self._appimage_status_lbl)
+        self._sync_appimage_controls()
+
         # Linha inferior: Cópias (1..10) + Botão Gravar
         action_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         card.append(action_row)
@@ -285,6 +306,31 @@ class UsbWriterView(Gtk.Box):
         enc = self._encrypt_switch.get_active()
         self._pwd_box.set_visible(use_active and enc)
         self._include_pass_cb.set_sensitive(use_active and enc and self._state.has_passphrase)
+
+    def _sync_appimage_controls(self) -> None:
+        if self._appimage_path is not None and self._appimage_path.is_file():
+            size_str = usb_writer.format_size(self._appimage_path.stat().st_size)
+            self._appimage_status_lbl.set_text(
+                t("usb.appimage_detected", name=self._appimage_path.name, size=size_str)
+            )
+        else:
+            self._appimage_status_lbl.set_text(t("usb.appimage_not_detected"))
+
+    def _on_pick_appimage(self) -> None:
+        dlg = Gtk.FileDialog(title=t("usb.appimage_dialog_title"))
+
+        def _on_chosen(source: Gtk.FileDialog, res: Gio.AsyncResult) -> None:
+            try:
+                gfile = source.open_finish(res)
+            except GLib.Error:
+                return
+            if gfile is None or not gfile.get_path():
+                return
+            self._appimage_path = Path(gfile.get_path())
+            self._include_appimage_cb.set_active(True)
+            self._sync_appimage_controls()
+
+        dlg.open(self._parent, None, _on_chosen)
 
     def _set_output(self, text: str) -> None:
         self._output_view.get_buffer().set_text(text)
@@ -440,6 +486,12 @@ class UsbWriterView(Gtk.Box):
         use_active = self._mode_active_rb.get_active() and self._state.has_secrets
         copies = int(self._copies_spin.get_value())
         folder_name = self._folder_entry.get_text().strip()
+        appimage_path: Path | None = None
+        if self._include_appimage_cb.get_active():
+            if self._appimage_path is None or not self._appimage_path.is_file():
+                self._set_output(t("usb.error_log", exc=t("usb.err_appimage_missing")))
+                return
+            appimage_path = self._appimage_path
 
         if use_active:
             wallet = self._state.wallet
@@ -484,7 +536,11 @@ class UsbWriterView(Gtk.Box):
                         metrics=metrics,
                     )
                     return usb_writer.write_redundant_copies(
-                        bundle, mountpoint, copies=copies, folder_name=folder_name
+                        bundle,
+                        mountpoint,
+                        copies=copies,
+                        folder_name=folder_name,
+                        appimage_path=appimage_path,
                     )
 
         else:
@@ -495,14 +551,27 @@ class UsbWriterView(Gtk.Box):
 
             def _work() -> usb_writer.UsbWriteResult:
                 return usb_writer.write_redundant_copies(
-                    bundle_path, mountpoint, copies=copies, folder_name=folder_name
+                    bundle_path,
+                    mountpoint,
+                    copies=copies,
+                    folder_name=folder_name,
+                    appimage_path=appimage_path,
                 )
 
         self._start_pulse()
 
         def _done(res: usb_writer.UsbWriteResult) -> None:
             self._stop_pulse()
-            files_txt = "\n".join(f"  - {p.name} (SHA-256 OK)" for p in res.copy_paths)
+            file_lines = [f"  - {p.name} (SHA-256 OK)" for p in res.copy_paths]
+            if res.appimage_copy_path is not None:
+                file_lines.append(
+                    t(
+                        "usb.appimage_log_line",
+                        name=res.appimage_copy_path.name,
+                        sha256=res.appimage_sha256 or "",
+                    )
+                )
+            files_txt = "\n".join(file_lines)
             self._set_output(
                 t(
                     "usb.log_success",

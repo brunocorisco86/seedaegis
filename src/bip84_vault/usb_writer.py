@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -50,6 +51,17 @@ class UsbWriteResult:
     bundle_sha256: str
     copy_paths: list[Path]
     checksums_path: Path
+    appimage_copy_path: Path | None = None
+    appimage_sha256: str | None = None
+
+
+def detect_running_appimage() -> Path | None:
+    """Retorna o caminho do executável AppImage atual via ``APPIMAGE``, se existir."""
+    raw = os.environ.get("APPIMAGE", "").strip()
+    if not raw:
+        return None
+    candidate = Path(raw)
+    return candidate if candidate.is_file() else None
 
 
 def default_timestamp_folder_name() -> str:
@@ -258,19 +270,49 @@ def _validate_folder_name(folder_name: str) -> str:
     return cleaned
 
 
+def _copy_file_with_fsync(src: Path, dest: Path) -> str:
+    """Copia arquivo em blocos com ``os.fsync()`` e retorna seu SHA-256."""
+    h = hashlib.sha256()
+    with src.open("rb") as fin, dest.open("wb") as fout:
+        while chunk := fin.read(1024 * 1024):
+            h.update(chunk)
+            fout.write(chunk)
+        fout.flush()
+        os.fsync(fout.fileno())
+    return h.hexdigest()
+
+
 def write_redundant_copies(
     bundle_path: Path,
     mountpoint: Path,
     copies: int = 3,
     folder_name: str | None = None,
+    appimage_path: Path | None = None,
 ) -> UsbWriteResult:
-    """Grava de 1 a 10 cópias redundantes em subpasta discreta com ``os.fsync()`` + SHA-256."""
+    """Grava de 1 a 10 cópias redundantes em subpasta discreta com ``os.fsync()`` + SHA-256.
+
+    Quando ``appimage_path`` é informado, copia também o executável AppImage (com
+    ``os.fsync()``, ``CHECKSUMS.sha256`` e nota ``RUN_OFFLINE.txt``) para permitir
+    recuperação 100% offline.
+    """
     if not bundle_path.is_file():
         raise FileNotFoundError(f"Pacote não encontrado: {bundle_path}")
     if not mountpoint.is_dir():
         raise NotADirectoryError(f"Ponto de montagem inacessível: {mountpoint}")
     if not (1 <= copies <= 10):
         raise ValueError("Quantidade de cópias deve estar entre 1 e 10.")
+    if appimage_path is not None and not appimage_path.is_file():
+        raise FileNotFoundError(f"AppImage não encontrado: {appimage_path}")
+
+    bundle_size = bundle_path.stat().st_size
+    appimage_size = appimage_path.stat().st_size if appimage_path is not None else 0
+    required_bytes = (bundle_size * copies) + appimage_size
+    free_bytes = shutil.disk_usage(mountpoint).free
+    if free_bytes < required_bytes:
+        raise RuntimeError(
+            f"Espaço livre insuficiente em {mountpoint}: "
+            f"necessário {format_size(required_bytes)}, disponível {format_size(free_bytes)}."
+        )
 
     safe_folder = _validate_folder_name(folder_name or default_timestamp_folder_name())
     target_dir = mountpoint / safe_folder
@@ -291,6 +333,29 @@ def write_redundant_copies(
         copy_paths.append(dest)
         checksum_lines.append(f"{expected_sha}  {copy_name}")
 
+    appimage_dest: Path | None = None
+    expected_appimage_sha: str | None = None
+    if appimage_path is not None:
+        appimage_dest = target_dir / appimage_path.name
+        expected_appimage_sha = _copy_file_with_fsync(appimage_path, appimage_dest)
+        try:
+            os.chmod(appimage_dest, 0o755)
+        except OSError:
+            pass
+        checksum_lines.append(f"{expected_appimage_sha}  {appimage_path.name}")
+
+        offline_note = target_dir / "RUN_OFFLINE.txt"
+        note_text = (
+            "Offline execution instructions:\n"
+            f"1. Verify checksums: sha256sum -c CHECKSUMS.sha256\n"
+            f"2. Make executable:  chmod +x {appimage_path.name}\n"
+            f"3. Run offline:      ./{appimage_path.name}\n"
+        )
+        with offline_note.open("w", encoding="utf-8") as nf:
+            nf.write(note_text)
+            nf.flush()
+            os.fsync(nf.fileno())
+
     checksums_path = target_dir / "CHECKSUMS.sha256"
     with checksums_path.open("w", encoding="utf-8") as cf:
         cf.write("\n".join(checksum_lines) + "\n")
@@ -309,6 +374,14 @@ def write_redundant_copies(
             )
         verified += 1
 
+    if appimage_dest is not None and expected_appimage_sha is not None:
+        actual_app_sha = _sha256_file(appimage_dest)
+        if actual_app_sha != expected_appimage_sha:
+            raise RuntimeError(
+                f"Falha de verificação SHA-256 em {appimage_dest.name}: "
+                f"esperado {expected_appimage_sha}, obtido {actual_app_sha}"
+            )
+
     return UsbWriteResult(
         target_dir=target_dir,
         copies_requested=copies,
@@ -316,4 +389,6 @@ def write_redundant_copies(
         bundle_sha256=expected_sha,
         copy_paths=copy_paths,
         checksums_path=checksums_path,
+        appimage_copy_path=appimage_dest,
+        appimage_sha256=expected_appimage_sha,
     )

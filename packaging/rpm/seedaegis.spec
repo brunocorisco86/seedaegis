@@ -1,5 +1,5 @@
 Name:           seedaegis
-Version:        0.4.2
+Version:        0.4.3
 Release:        1%{?dist}
 Summary:        100% Offline Bitcoin BIP84 Cold Wallet & Air-Gap Switch
 
@@ -74,6 +74,9 @@ done
 %{_datadir}/icons/hicolor/scalable/apps/*.svg
 
 %changelog
+* Fri Dec 18 2026 Bruno Conter <bconter@outlook.com> - 0.4.3-1
+- Release 0.4.3: Optionally bundle and SHA-256 verify SeedAegis AppImage in USB/Disk backups for fully offline recovery
+
 * Mon Dec 14 2026 Bruno Conter <bconter@outlook.com> - 0.4.2-1
 - Release 0.4.2: Automatically load recovered wallets and audited bundles from Recover & Audit into USB/Disk writer
 

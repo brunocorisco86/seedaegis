@@ -244,3 +244,100 @@ def test_default_timestamp_folder_is_discreet_and_format_size() -> None:
         assert forbidden not in lowered
     assert usb_writer.format_size(2 * 1024**3) == "2.0 GB"
     assert usb_writer.format_size(512 * 1024**2) == "512.0 MB"
+
+
+def test_detect_running_appimage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("APPIMAGE", raising=False)
+    assert usb_writer.detect_running_appimage() is None
+
+    missing = tmp_path / "missing.AppImage"
+    monkeypatch.setenv("APPIMAGE", str(missing))
+    assert usb_writer.detect_running_appimage() is None
+
+    appimage = tmp_path / "SeedAegis-x86_64.AppImage"
+    appimage.write_bytes(b"fake-appimage-binary")
+    monkeypatch.setenv("APPIMAGE", str(appimage))
+    assert usb_writer.detect_running_appimage() == appimage
+
+
+def test_write_redundant_copies_includes_verified_appimage(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bundle = tmp_path / "cold_bundle_07cb678e.tar.gz.gpg"
+    bundle.write_bytes(b"bundle-payload" * 8)
+    appimage = tmp_path / "BIP84OfflineVault-x86_64.AppImage"
+    appimage_bytes = b"appimage-binary-payload" * 16
+    appimage.write_bytes(appimage_bytes)
+    expected_app_sha = hashlib.sha256(appimage_bytes).hexdigest()
+
+    mountpoint = tmp_path / "usb_mount"
+    mountpoint.mkdir()
+
+    fsync_calls: list[int] = []
+    real_fsync = usb_writer.os.fsync
+
+    def spy_fsync(fd: int) -> None:
+        fsync_calls.append(fd)
+        real_fsync(fd)
+
+    monkeypatch.setattr(usb_writer.os, "fsync", spy_fsync)
+
+    res = usb_writer.write_redundant_copies(
+        bundle,
+        mountpoint,
+        copies=2,
+        folder_name="backup_20261218_230000",
+        appimage_path=appimage,
+    )
+
+    assert res.appimage_copy_path == res.target_dir / appimage.name
+    assert res.appimage_sha256 == expected_app_sha
+    assert res.appimage_copy_path.read_bytes() == appimage_bytes
+    assert len(fsync_calls) >= 5  # 2 cópias + appimage + RUN_OFFLINE.txt + CHECKSUMS.sha256
+
+    checksums_text = res.checksums_path.read_text(encoding="utf-8")
+    assert f"{expected_app_sha}  {appimage.name}" in checksums_text
+
+    note_text = (res.target_dir / "RUN_OFFLINE.txt").read_text(encoding="utf-8")
+    assert f"chmod +x {appimage.name}" in note_text
+    assert f"./{appimage.name}" in note_text
+
+
+def test_write_redundant_copies_appimage_errors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bundle = tmp_path / "cold_bundle_07cb678e.zip"
+    bundle.write_bytes(b"zip-payload")
+    mountpoint = tmp_path / "usb"
+    mountpoint.mkdir()
+
+    with pytest.raises(FileNotFoundError, match="AppImage"):
+        usb_writer.write_redundant_copies(
+            bundle, mountpoint, copies=1, appimage_path=tmp_path / "nope.AppImage"
+        )
+
+    appimage = tmp_path / "BIP84OfflineVault-x86_64.AppImage"
+    appimage.write_bytes(b"x" * 1024)
+
+    class _LowDisk:
+        total = 1024
+        used = 900
+        free = 124
+
+    monkeypatch.setattr(usb_writer.shutil, "disk_usage", lambda _p: _LowDisk())
+    with pytest.raises(RuntimeError, match="Espaço livre insuficiente"):
+        usb_writer.write_redundant_copies(bundle, mountpoint, copies=1, appimage_path=appimage)
+
+    monkeypatch.undo()
+    real_sha = usb_writer._sha256_file
+
+    def corrupt_appimage_sha(p: Path) -> str:
+        if p.name == appimage.name:
+            return "f" * 64
+        return real_sha(p)
+
+    monkeypatch.setattr(usb_writer, "_sha256_file", corrupt_appimage_sha)
+    with pytest.raises(RuntimeError, match="SHA-256"):
+        usb_writer.write_redundant_copies(
+            bundle, mountpoint, copies=1, folder_name="backup_bitrot", appimage_path=appimage
+        )

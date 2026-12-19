@@ -71,6 +71,11 @@
   </screenshots>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.4.3" date="2026-12-18">
+      <description>
+        <p>Optionally bundle and SHA-256 verify the SeedAegis AppImage alongside USB/Disk backups with offline execution instructions (RUN_OFFLINE.txt).</p>
+      </description>
+    </release>
     <release version="0.4.2" date="2026-12-14">
       <description>
         <p>Recover &amp; Audit now automatically loads reconstructed wallets into RAM (ready for "Use active wallet") and pre-selects audited bundles/artifacts in the USB / Disk writer tab.</p>

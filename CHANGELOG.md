@@ -2,6 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.4.3] - 2026-12-18
+### Added
+- **USB/Disk Writer (`usb_writer.py`, `usb_writer_view.py`, BL-2001..BL-2003):** Optional inclusion of the SeedAegis `.AppImage` alongside removable-disk backups for 100% offline recovery. Auto-detects the running binary via `APPIMAGE` (or allows picking a local `.AppImage`), checks free disk space, copies with `os.fsync()`, appends its hash to `CHECKSUMS.sha256`, writes `RUN_OFFLINE.txt`, and verifies SHA-256 after writing. Translated in all 5 locales (`en`, `pt_BR`, `es`, `ru`, `zh_CN`).
+
 ## [0.4.2] - 2026-12-14
 
 ### Added

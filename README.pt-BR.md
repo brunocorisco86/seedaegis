@@ -21,7 +21,7 @@
 
 ---
 
-## ✨ Principais Recursos (`v0.4.2`)
+## ✨ Principais Recursos (`v0.4.3`)
 
 - **Criptografia Pure-Stdlib:** BIP39 (12/24 palavras) → PBKDF2-HMAC-SHA512 → BIP32 → BIP84 `m/84'/0'/0'` + passphrase opcional, validado contra o oráculo [`iancoleman/bip39`](https://github.com/iancoleman/bip39).
 - **Índices Numéricos `0001–2048` & Binário 11-bits:** Wordlist A4 em 8 colunas (`SHA-256` verificado) e Manual de Punção em Metal.
