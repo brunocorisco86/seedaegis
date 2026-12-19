@@ -41,6 +41,7 @@ Qualquer agente de IA ou desenvolvedor humano que atue neste projeto **DEVE** se
 
 ## 🛠️ 3. Skills e Workflows do Repositório
 
+- **Skill [`appimage-release`](.agents/skills/appimage-release/SKILL.md):** Fluxo completo de release `.AppImage` (checks, bump SemVer, build, SHA-256, tag/push e publicação no GitHub Releases via `gh` CLI).
 - **Skill [`bip39-oracle`](.agents/skills/bip39-oracle/SKILL.md):** Como consultar e extrair vetores do submódulo `vendor/iancoleman-bip39` (`de71c22`) para validar `crypto_engine.py`.
 - **Skill [`i18n-locales`](.agents/skills/i18n-locales/SKILL.md):** Procedimento completo para adicionar novos idiomas (locales), auditar paridade de chaves/placeholders, validar artefatos HTML e testar a UI GTK4.
 - **Skill [`sprint-workflow`](.agents/skills/sprint-workflow/SKILL.md):** Ciclo padrão para assumir um item `BL-xxx` do [BACKLOG.md](BACKLOG.md), implementar, remover `@todo` (`xfail`), validar e commitar.
